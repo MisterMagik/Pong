@@ -6,6 +6,8 @@
 #include "PowerUp.h"
 #include "DatabaseManager.h"
 #include "LoginScreen.h"
+#include "MainMenu.h"
+//#include "NetworkManager.h"
 
 enum GameState {
     GS_LoginScreen = 0,
@@ -39,6 +41,13 @@ private:
     GameState state;
     DatabaseManager dbManager;
     LoginScreen loginScreen;
+    MainMenu* mainMenu;
+    bool vsAI;
+
+    //NetworkManager netManager;
+    //bool isUDP;
+
+    //void updateNetwork();
 
 public:
     Game();

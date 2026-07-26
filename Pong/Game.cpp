@@ -9,7 +9,7 @@ Game::Game() {
 
     // Polaczenie z baza danych przy starcie
     // Zmien "root", "twoje_haslo", "nazwa_bazy" na wlasne dane konfiguracyjne MySQL
-    this->dbManager.connect("tcp://127.0.0.1:3306", "root", "root", "pong_db");
+    this->dbManager.connect("tcp://127.0.0.1:3306", "root", "", "pong_db");
 }
 
 Game::~Game() {
