@@ -124,7 +124,7 @@
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>C:\Programming\C++\Pong\Pong\SFML 2.6\lib;C:\Users\denis\Downloads\mysql-connector-c++-9.7.0\mysql-connector-c++\lib64\vs14;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>sfml-graphics.lib;sfml-window.lib;sfml-system.lib;mysqlcppconn.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>sfml-graphics.lib;sfml-window.lib;sfml-system.lib;mysqlcppconn.lib;sfml-network.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -134,6 +134,7 @@
     <ClCompile Include="LoginScreen.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="MainMenu.cpp" />
+    <ClCompile Include="NetworkManager.cpp" />
     <ClCompile Include="Paddle.cpp" />
     <ClCompile Include="PowerUp.cpp" />
   </ItemGroup>
@@ -143,6 +144,7 @@
     <ClInclude Include="Game.h" />
     <ClInclude Include="LoginScreen.h" />
     <ClInclude Include="MainMenu.h" />
+    <ClInclude Include="NetworkManager.h" />
     <ClInclude Include="Paddle.h" />
     <ClInclude Include="PowerUp.h" />
   </ItemGroup>

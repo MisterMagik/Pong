@@ -25,3 +25,7 @@ void Paddle::render(sf::RenderTarget* target) {
 sf::FloatRect Paddle::getBounds() const {
     return this->shape.getGlobalBounds();
 }
+
+sf::Vector2f Paddle::getPosition() const {
+    return this->shape.getPosition();
+}

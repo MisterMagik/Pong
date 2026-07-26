@@ -7,11 +7,13 @@
 #include "DatabaseManager.h"
 #include "LoginScreen.h"
 #include "MainMenu.h"
-//#include "NetworkManager.h"
+#include "NetworkManager.h"
 
 enum GameState {
     GS_LoginScreen = 0,
     GS_MainMenu,
+    GS_WaitingForPlayer, 
+    GS_Countdown,
     GS_Playing,
     GS_Pause,
     GS_GameOver
@@ -37,17 +39,19 @@ private:
     std::vector<PowerUp> powerUps;
     sf::Vector2u windowSize;
 
-    // Elementy bazy danych i stanu gry
     GameState state;
     DatabaseManager dbManager;
     LoginScreen loginScreen;
     MainMenu* mainMenu;
-    bool vsAI;
+    bool vsAI; // True = 1 Gracz (vs AI), False = 2 Graczy lokalnie
 
-    //NetworkManager netManager;
-    //bool isUDP;
+    NetworkManager netManager;
+    bool isNetworkGame;
+    bool isServerPlayer;
 
-    //void updateNetwork();
+    sf::Clock countdownClock;
+    std::string opponentName;
+    bool opponentConnected;
 
 public:
     Game();
@@ -60,4 +64,6 @@ public:
     void render();
     sf::RenderWindow* getWindow() const { return this->window; }
     sf::Vector2u getSize();
+ 
+    Game(bool isServer);
 };
