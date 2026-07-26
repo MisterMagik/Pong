@@ -11,7 +11,7 @@ Game::Game() {
     this->isNetworkGame = false;
     this->isServerPlayer = true;
     this->opponentConnected = false;
-    this->ipInput = "127.0.0.1"; // Domyœlne IP do testów na jednym PC
+    this->ipInput = "127.0.0.1";
 
     this->mainMenu = new MainMenu(static_cast<float>(this->windowSize.x), static_cast<float>(this->windowSize.y));
     this->dbManager.connect("tcp://127.0.0.1:3306", "root", "", "pong_db");
@@ -39,7 +39,9 @@ void Game::initWindow() {
 void Game::initObjects() {
     this->player1 = new Paddle(20.f, 250.f);
     this->player2 = new Paddle(800.f - 40.f, 250.f);
-    this->ball = new Ball(400.f, 300.f);
+    this->ball = new Ball(400.f, 300.f);    
+    this->player1->setColor(sf::Color::White);
+	this->player2->setColor(sf::Color::White);
     this->addPowerUp();
 }
 
@@ -65,35 +67,27 @@ void Game::pollEvents() {
                 else if (this->ev.key.code == sf::Keyboard::Enter) {
                     int choice = this->mainMenu->getSelectedIndex();
                     if (choice == 0) {
-                        // 1 Gracz vs AI
                         this->vsAI = true;
                         this->isNetworkGame = false;
                         this->state = GS_Playing;
                     }
                     else if (choice == 1) {
-                        // 2 Graczy Lokalnie
                         this->vsAI = false;
                         this->isNetworkGame = false;
                         this->state = GS_Playing;
                     }
                     else if (choice == 2) {
-                        // TRYB SIECIOWY: STWÓRZ LOBBY (HOST)
-                        // Rozró¿nienie nastêpuje w tym momencie!
                         this->isNetworkGame = true;
                         this->isServerPlayer = true;
-
-                        // Host binduje port 54000, wysy³a do klienta na 54001
                         if (this->netManager.init(54000, 54001, true)) {
                             this->opponentConnected = false;
                             this->state = GS_WaitingForPlayer;
                         }
                         else {
-                            std::cerr << "Blad bindowania portu serwera 54000 (Port zajety lub zapora)!" << std::endl;
+                            std::cerr << "Blad bindowania portu serwera 54000!" << std::endl;
                         }
                     }
                     else if (choice == 3) {
-                        // TRYB SIECIOWY: DO£¥CZ DO LOBBY (KLIENT)
-                        // Rozró¿nienie nastêpuje w tym momencie – przejœcie do wpisywania IP
                         this->isNetworkGame = true;
                         this->isServerPlayer = false;
                         this->state = GS_EnterIP;
@@ -102,10 +96,8 @@ void Game::pollEvents() {
             }
         }
         else if (this->state == GS_EnterIP) {
-            // Obs³uga wpisywania adresu IP przez klienta
             if (this->ev.type == sf::Event::TextEntered) {
                 if (this->ev.text.unicode == '\r' || this->ev.text.unicode == '\n') {
-                    // Klient po wpisaniu IP i wciœniêciu Enter binduje port 54001, wysy³a na 54000
                     if (this->netManager.init(54001, 54000, false)) {
                         this->opponentConnected = false;
                         this->state = GS_WaitingForPlayer;
@@ -115,9 +107,7 @@ void Game::pollEvents() {
                     }
                 }
                 else if (this->ev.text.unicode == '\b') {
-                    if (!this->ipInput.empty()) {
-                        this->ipInput.pop_back();
-                    }
+                    if (!this->ipInput.empty()) this->ipInput.pop_back();
                 }
                 else if (this->ev.text.unicode < 128) {
                     this->ipInput += static_cast<char>(this->ev.text.unicode);
@@ -151,11 +141,10 @@ void Game::update() {
     if (this->state == GS_LoginScreen) {
         this->loginScreen.update();
         if (this->loginScreen.isUserLoggedIn()) {
-            this->state = GS_MainMenu; // Po zalogowaniu wchodzimy do menu g³ównego
+            this->state = GS_MainMenu;
         }
     }
     else if (this->state == GS_WaitingForPlayer) {
-        // Pobieramy prawdziwy nick z ekranu logowania i wysy³amy w sieci
         std::string myUsername = this->loginScreen.getLoggedInUsername();
         if (myUsername.empty()) myUsername = "Gracz";
 
@@ -163,6 +152,7 @@ void Game::update() {
 
         std::string remoteUser;
         if (this->netManager.receiveConnectPacket(remoteUser)) {
+            std::cout << "SUKCES! Przechodze do odliczania. Gracz: " << remoteUser << std::endl;
             this->opponentName = remoteUser;
             this->opponentConnected = true;
             this->countdownClock.restart();
@@ -171,6 +161,7 @@ void Game::update() {
     }
     else if (this->state == GS_Countdown) {
         if (this->countdownClock.getElapsedTime().asSeconds() >= 5.f) {
+            std::cout << "STAN ZMIENIONY NA GS_PLAYING!" << std::endl;
             this->state = GS_Playing;
         }
     }
@@ -180,24 +171,36 @@ void Game::update() {
 
         if (this->isNetworkGame) {
             if (this->isServerPlayer) {
+                // SERWER: Steruje paletk¹ 1, liczy fizykê pi³ki
                 this->player1->update(moveUp, moveDown, 600.f);
                 this->ball->update(600.f);
                 this->updateCollisions();
 
+                // Odbieramy pozycjê paletki klienta (nieblokuj¹ce)
                 float p2Y = this->player2->getPosition().y;
                 float bx, by;
-                this->netManager.receiveData(p2Y, bx, by);
+                if (this->netManager.receiveData(p2Y, bx, by)) {
+                    this->player2->setPosition(this->player2->getPosition().x, p2Y);
+                }
+
+                // Wysy³amy stan do klienta
                 this->netManager.sendData(this->player1->getPosition().y, this->ball->getPosition().x, this->ball->getPosition().y);
             }
             else {
+                // KLIENT: Steruje paletk¹ 2, wysy³a ruch do serwera
                 this->player2->update(moveUp, moveDown, 600.f);
                 this->netManager.sendData(this->player2->getPosition().y);
 
+                // Odbieramy pozycjê paletki serwera oraz pi³ki (nieblokuj¹ce)
                 float p1Y, sBallX, sBallY;
-                this->netManager.receiveData(p1Y, sBallX, sBallY);
+                if (this->netManager.receiveData(p1Y, sBallX, sBallY)) {
+                    this->player1->setPosition(this->player1->getPosition().x, p1Y);
+                    this->ball->setPosition(sBallX, sBallY);
+                }
             }
         }
         else {
+            // Tryb lokalny / AI
             this->player1->update(moveUp, moveDown, 600.f);
             bool p2Up = false;
             bool p2Down = false;
@@ -221,7 +224,8 @@ void Game::update() {
 }
 
 void Game::render() {
-    this->window->clear(sf::Color::Black);
+    // 1. Zmieñ kolor t³a na jasnoszary, ¿eby wyeliminowaæ problem "czarnego na czarnym"
+    this->window->clear(sf::Color(50, 50, 50));
 
     if (this->state == GS_LoginScreen) {
         this->loginScreen.render(this->window);
@@ -269,9 +273,28 @@ void Game::render() {
         }
     }
     else if (this->state == GS_Playing) {
-        this->player1->render(this->window);
-        this->player2->render(this->window);
-        this->ball->render(this->window);
+        // AWARYJNE RYSOWANIE BEZPOŒREDNIE (Gwarantuje, ¿e zobaczysz obiekty, 
+        // nawet jeœli metody .render() w klasach Paddle/Ball maj¹ problem)
+
+        // Rysuj Paletkê 1 (Czerwon¹)
+        sf::RectangleShape p1Shape(sf::Vector2f(20.f, 100.f));
+        p1Shape.setFillColor(sf::Color::Red);
+        p1Shape.setPosition(this->player1->getPosition());
+        this->window->draw(p1Shape);
+
+        // Rysuj Paletkê 2 (Niebiesk¹)
+        sf::RectangleShape p2Shape(sf::Vector2f(20.f, 100.f));
+        p2Shape.setFillColor(sf::Color::Blue);
+        p2Shape.setPosition(this->player2->getPosition());
+        this->window->draw(p2Shape);
+
+        // Rysuj Pi³kê (¯ó³t¹)
+        sf::CircleShape ballShape(10.f);
+        ballShape.setFillColor(sf::Color::Yellow);
+        ballShape.setPosition(this->ball->getPosition());
+        this->window->draw(ballShape);
+
+        // Oryginalne renderowanie (opcjonalnie)
         for (auto& powerUp : this->powerUps) {
             powerUp.render(this->window);
         }

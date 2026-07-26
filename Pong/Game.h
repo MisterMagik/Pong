@@ -12,9 +12,9 @@
 enum GameState {
     GS_LoginScreen = 0,
     GS_MainMenu,
-    GS_EnterIP,          // Ekran wpisywania IP przez klienta
-    GS_WaitingForPlayer, // Oczekiwanie na drugiego gracza w lobby
-    GS_Countdown,        // 5-sekundowe odliczanie
+    GS_EnterIP,
+    GS_WaitingForPlayer,
+    GS_Countdown,
     GS_Playing,
     GS_Pause,
     GS_GameOver
@@ -46,7 +46,6 @@ private:
     MainMenu* mainMenu;
     bool vsAI;
 
-    // Zmienne sieciowe i lobby
     NetworkManager netManager;
     bool isNetworkGame;
     bool isServerPlayer;

@@ -5,6 +5,7 @@ Paddle::Paddle(float startX, float startY) {
     this->shape.setFillColor(sf::Color::White);
     this->shape.setPosition(startX, startY);
     this->movementSpeed = 7.f;
+
 }
 
 void Paddle::update(bool moveUp, bool moveDown, float windowHeight) {
@@ -28,4 +29,12 @@ sf::FloatRect Paddle::getBounds() const {
 
 sf::Vector2f Paddle::getPosition() const {
     return this->shape.getPosition();
+}
+
+void Paddle::setPosition(float x, float y) {
+    this->shape.setPosition(x, y);
+}
+
+void Paddle::setColor(const sf::Color& color) {
+    this->shape.setFillColor(color);
 }

@@ -32,3 +32,4 @@ void Ball::bounceY() { this->velocity.y = -this->velocity.y; }
 
 sf::FloatRect Ball::getBounds() const { return this->shape.getGlobalBounds(); }
 sf::Vector2f Ball::getPosition() const { return this->shape.getPosition(); }
+void Ball::setPosition(float x, float y) { this->shape.setPosition(x, y); }
