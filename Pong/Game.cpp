@@ -1,7 +1,7 @@
 #include "Game.h"
 #include <iostream>
 
-Game::Game(bool isServer) {
+Game::Game() {
     this->initWindow();
     this->initObjects();
     this->score1 = 0;
@@ -9,11 +9,11 @@ Game::Game(bool isServer) {
     this->state = GS_LoginScreen;
     this->vsAI = true;
     this->isNetworkGame = false;
-    this->isServerPlayer = isServer; // Przypisujemy przekazany argument
+    this->isServerPlayer = true;
     this->opponentConnected = false;
+    this->ipInput = "127.0.0.1"; // Domyœlne IP do testów na jednym PC
 
     this->mainMenu = new MainMenu(static_cast<float>(this->windowSize.x), static_cast<float>(this->windowSize.y));
-
     this->dbManager.connect("tcp://127.0.0.1:3306", "root", "", "pong_db");
 }
 
@@ -77,21 +77,50 @@ void Game::pollEvents() {
                         this->state = GS_Playing;
                     }
                     else if (choice == 2) {
+                        // TRYB SIECIOWY: STWÓRZ LOBBY (HOST)
+                        // Rozró¿nienie nastêpuje w tym momencie!
                         this->isNetworkGame = true;
+                        this->isServerPlayer = true;
 
-                        // Serwer nas³uchuje na 54000 i wysy³a do 54001
-                        // Klient nas³uchuje na 54001 i wysy³a do 54000
-                        unsigned short localP = this->isServerPlayer ? 54000 : 54001;
-                        unsigned short remoteP = this->isServerPlayer ? 54001 : 54000;
-
-                        if (!this->netManager.init(localP, remoteP, this->isServerPlayer)) {
-                            std::cerr << "Blad bindowania portu " << localP << "! Sprawdz czy druga instancja juz dziala." << std::endl;
-                        }
-                        else {
+                        // Host binduje port 54000, wysy³a do klienta na 54001
+                        if (this->netManager.init(54000, 54001, true)) {
                             this->opponentConnected = false;
                             this->state = GS_WaitingForPlayer;
                         }
+                        else {
+                            std::cerr << "Blad bindowania portu serwera 54000 (Port zajety lub zapora)!" << std::endl;
+                        }
                     }
+                    else if (choice == 3) {
+                        // TRYB SIECIOWY: DO£¥CZ DO LOBBY (KLIENT)
+                        // Rozró¿nienie nastêpuje w tym momencie – przejœcie do wpisywania IP
+                        this->isNetworkGame = true;
+                        this->isServerPlayer = false;
+                        this->state = GS_EnterIP;
+                    }
+                }
+            }
+        }
+        else if (this->state == GS_EnterIP) {
+            // Obs³uga wpisywania adresu IP przez klienta
+            if (this->ev.type == sf::Event::TextEntered) {
+                if (this->ev.text.unicode == '\r' || this->ev.text.unicode == '\n') {
+                    // Klient po wpisaniu IP i wciœniêciu Enter binduje port 54001, wysy³a na 54000
+                    if (this->netManager.init(54001, 54000, false)) {
+                        this->opponentConnected = false;
+                        this->state = GS_WaitingForPlayer;
+                    }
+                    else {
+                        std::cerr << "Blad bindowania portu klienta 54001!" << std::endl;
+                    }
+                }
+                else if (this->ev.text.unicode == '\b') {
+                    if (!this->ipInput.empty()) {
+                        this->ipInput.pop_back();
+                    }
+                }
+                else if (this->ev.text.unicode < 128) {
+                    this->ipInput += static_cast<char>(this->ev.text.unicode);
                 }
             }
         }
@@ -122,12 +151,15 @@ void Game::update() {
     if (this->state == GS_LoginScreen) {
         this->loginScreen.update();
         if (this->loginScreen.isUserLoggedIn()) {
-            this->state = GS_MainMenu;
+            this->state = GS_MainMenu; // Po zalogowaniu wchodzimy do menu g³ównego
         }
     }
     else if (this->state == GS_WaitingForPlayer) {
-        // Cykliczne wysy³anie pakietu informuj¹cego o gotowoœci w lobby
-        this->netManager.sendConnectPacket("GraczSieciowy");
+        // Pobieramy prawdziwy nick z ekranu logowania i wysy³amy w sieci
+        std::string myUsername = this->loginScreen.getLoggedInUsername();
+        if (myUsername.empty()) myUsername = "Gracz";
+
+        this->netManager.sendConnectPacket(myUsername);
 
         std::string remoteUser;
         if (this->netManager.receiveConnectPacket(remoteUser)) {
@@ -138,49 +170,35 @@ void Game::update() {
         }
     }
     else if (this->state == GS_Countdown) {
-        // Oczekiwanie 5 sekund po do³¹czeniu przeciwnika
         if (this->countdownClock.getElapsedTime().asSeconds() >= 5.f) {
             this->state = GS_Playing;
         }
     }
     else if (this->state == GS_Playing) {
-        if (this->isNetworkGame) {
-            // --- TRYB SIECIOWY UDP ---
-            if (this->isServerPlayer) {
-                bool p1Up = sf::Keyboard::isKeyPressed(sf::Keyboard::W);
-                bool p1Down = sf::Keyboard::isKeyPressed(sf::Keyboard::S);
-                this->player1->update(p1Up, p1Down, 600.f);
+        bool moveUp = sf::Keyboard::isKeyPressed(sf::Keyboard::W) || sf::Keyboard::isKeyPressed(sf::Keyboard::Up);
+        bool moveDown = sf::Keyboard::isKeyPressed(sf::Keyboard::S) || sf::Keyboard::isKeyPressed(sf::Keyboard::Down);
 
+        if (this->isNetworkGame) {
+            if (this->isServerPlayer) {
+                this->player1->update(moveUp, moveDown, 600.f);
                 this->ball->update(600.f);
                 this->updateCollisions();
 
                 float p2Y = this->player2->getPosition().y;
                 float bx, by;
-                if (this->netManager.receiveData(p2Y, bx, by)) {
-                    // Mo¿esz zsynchronizowaæ pozycjê paletki gracza 2
-                }
-
+                this->netManager.receiveData(p2Y, bx, by);
                 this->netManager.sendData(this->player1->getPosition().y, this->ball->getPosition().x, this->ball->getPosition().y);
             }
             else {
-                bool p2Up = sf::Keyboard::isKeyPressed(sf::Keyboard::Up);
-                bool p2Down = sf::Keyboard::isKeyPressed(sf::Keyboard::Down);
-                this->player2->update(p2Up, p2Down, 600.f);
-
+                this->player2->update(moveUp, moveDown, 600.f);
                 this->netManager.sendData(this->player2->getPosition().y);
 
                 float p1Y, sBallX, sBallY;
-                if (this->netManager.receiveData(p1Y, sBallX, sBallY)) {
-                    // Synchronizacja pozycji z serwerem
-                }
+                this->netManager.receiveData(p1Y, sBallX, sBallY);
             }
         }
         else {
-            // --- TRYB LOKALNY LUB AI ---
-            bool p1Up = sf::Keyboard::isKeyPressed(sf::Keyboard::W);
-            bool p1Down = sf::Keyboard::isKeyPressed(sf::Keyboard::S);
-            this->player1->update(p1Up, p1Down, 600.f);
-
+            this->player1->update(moveUp, moveDown, 600.f);
             bool p2Up = false;
             bool p2Down = false;
 
@@ -191,8 +209,8 @@ void Game::update() {
                 else if (p2Pos.y + 40.f > ballPos.y) p2Up = true;
             }
             else {
-                p2Up = sf::Keyboard::isKeyPressed(sf::Keyboard::Up);
-                p2Down = sf::Keyboard::isKeyPressed(sf::Keyboard::Down);
+                p2Up = moveUp;
+                p2Down = moveDown;
             }
 
             this->player2->update(p2Up, p2Down, 600.f);
@@ -211,15 +229,27 @@ void Game::render() {
     else if (this->state == GS_MainMenu) {
         this->mainMenu->draw(this->window);
     }
+    else if (this->state == GS_EnterIP) {
+        sf::Font font;
+        if (font.loadFromFile("assets/fonts/arial.ttf")) {
+            sf::Text text;
+            text.setFont(font);
+            text.setString("Wpisz adres IP hosta:\n\n> " + this->ipInput + "\n\n(Nacisnij ENTER, aby polaczyc)");
+            text.setCharacterSize(22);
+            text.setFillColor(sf::Color::Yellow);
+            text.setPosition(180.f, 200.f);
+            this->window->draw(text);
+        }
+    }
     else if (this->state == GS_WaitingForPlayer) {
         sf::Font font;
         if (font.loadFromFile("assets/fonts/arial.ttf")) {
             sf::Text text;
             text.setFont(font);
             text.setString("Oczekiwanie na drugiego gracza...");
-            text.setCharacterSize(28);
+            text.setCharacterSize(24);
             text.setFillColor(sf::Color::Yellow);
-            text.setPosition(200.f, 250.f);
+            text.setPosition(220.f, 250.f);
             this->window->draw(text);
         }
     }
@@ -231,10 +261,10 @@ void Game::render() {
 
             sf::Text text;
             text.setFont(font);
-            text.setString("Przeciwnik dolaczyl: " + this->opponentName + "\nStart gry za: " + std::to_string(timeLeft));
-            text.setCharacterSize(26);
+            text.setString("Przeciwnik dolaczyl: " + this->opponentName + "\n\nStart gry za: " + std::to_string(timeLeft));
+            text.setCharacterSize(24);
             text.setFillColor(sf::Color::Green);
-            text.setPosition(220.f, 240.f);
+            text.setPosition(200.f, 230.f);
             this->window->draw(text);
         }
     }

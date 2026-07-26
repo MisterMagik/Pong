@@ -9,17 +9,18 @@ MainMenu::MainMenu(float width, float height) {
     this->titleText.setFillColor(sf::Color::Cyan);
     this->titleText.setPosition(width / 2.f - 180.f, 80.f);
 
-    std::string titles[3] = {
+    std::string titles[4] = {
         "> 1 GRACZ (VS AI)",
         "  2 GRACZY (LOKALNIE)",
-        "  2 GRACZY (SIEC UDP)"
+        "  STWORZ LOBBY (HOST)",
+        "  DOLACZ DO LOBBY"
     };
 
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         this->options[i].setFont(this->font);
-        this->options[i].setCharacterSize(24);
+        this->options[i].setCharacterSize(22);
         this->options[i].setString(titles[i]);
-        this->options[i].setPosition(width / 2.f - 140.f, 220.f + i * 60.f);
+        this->options[i].setPosition(width / 2.f - 160.f, 200.f + i * 55.f);
         this->options[i].setFillColor(i == 0 ? sf::Color::Yellow : sf::Color::White);
     }
 
@@ -28,7 +29,7 @@ MainMenu::MainMenu(float width, float height) {
 
 void MainMenu::draw(sf::RenderTarget* target) {
     target->draw(this->titleText);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         target->draw(this->options[i]);
     }
 }
@@ -42,7 +43,7 @@ void MainMenu::moveUp() {
 }
 
 void MainMenu::moveDown() {
-    if (this->selectedIndex + 1 < 3) {
+    if (this->selectedIndex + 1 < 4) {
         this->options[this->selectedIndex].setFillColor(sf::Color::White);
         this->selectedIndex++;
         this->options[this->selectedIndex].setFillColor(sf::Color::Yellow);

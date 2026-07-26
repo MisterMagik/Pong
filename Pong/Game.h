@@ -12,8 +12,9 @@
 enum GameState {
     GS_LoginScreen = 0,
     GS_MainMenu,
-    GS_WaitingForPlayer, 
-    GS_Countdown,
+    GS_EnterIP,          // Ekran wpisywania IP przez klienta
+    GS_WaitingForPlayer, // Oczekiwanie na drugiego gracza w lobby
+    GS_Countdown,        // 5-sekundowe odliczanie
     GS_Playing,
     GS_Pause,
     GS_GameOver
@@ -43,15 +44,16 @@ private:
     DatabaseManager dbManager;
     LoginScreen loginScreen;
     MainMenu* mainMenu;
-    bool vsAI; // True = 1 Gracz (vs AI), False = 2 Graczy lokalnie
+    bool vsAI;
 
+    // Zmienne sieciowe i lobby
     NetworkManager netManager;
     bool isNetworkGame;
     bool isServerPlayer;
-
+    bool opponentConnected;
     sf::Clock countdownClock;
     std::string opponentName;
-    bool opponentConnected;
+    std::string ipInput;
 
 public:
     Game();
@@ -64,6 +66,4 @@ public:
     void render();
     sf::RenderWindow* getWindow() const { return this->window; }
     sf::Vector2u getSize();
- 
-    Game(bool isServer);
 };

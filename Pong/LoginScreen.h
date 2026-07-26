@@ -34,4 +34,5 @@ public:
     void update();
     void render(sf::RenderTarget* target);
     bool isUserLoggedIn() const { return isLogged; }
+    std::string getLoggedInUsername() const { return usernameInput; }
 };

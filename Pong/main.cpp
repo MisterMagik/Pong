@@ -18,7 +18,7 @@ int main(int argc, char* argv[])
 
     std::cout << "Uruchomiono aplikacje jako: " << (isServer ? "SERVER (Host)" : "CLIENT") << std::endl;
 
-    Game game(isServer);
+    Game game;
 
     while (game.running()) {
         game.update();
